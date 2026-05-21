@@ -125,7 +125,6 @@ class ViewCampaignStatistics extends Page implements HasTable
                     ->sortable(),
                 Tables\Columns\TextColumn::make('initial_sent_at')
                     ->label('Gesendet am')
-                    ->formatStateUsing(fn ($state) => $state?->format('d.m.Y H:i'))
                     ->getStateUsing(function (CampaignRecipient $record): ?string {
                         if ($record->initial_sent_at) {
                             return $record->initial_sent_at->format('d.m.Y H:i');
