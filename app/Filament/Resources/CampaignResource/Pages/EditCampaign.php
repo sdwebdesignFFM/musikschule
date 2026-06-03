@@ -39,6 +39,12 @@ class EditCampaign extends EditRecord
             }
         }
 
+        // Reminder-Schalter aus dem tatsächlichen Bestand ableiten: existiert
+        // mindestens eine Erinnerungs-Mail, ist der Versand aktiv.
+        $data['send_reminders'] = $campaign->emails
+            ->whereIn('type', ['reminder_1', 'reminder_2'])
+            ->isNotEmpty();
+
         // Empfänger-Pre-Selection: Listen aus Audit-Pivot vorladen, Schüler-
         // Selects bewusst leer (additives Verhalten — vermeidet Doppel-Save bei
         // Re-Save). Mode-Heuristik: wenn Audit-Listen existieren → 'aus_listen',
@@ -60,6 +66,7 @@ class EditCampaign extends EditRecord
             $data['email_initial_subject'], $data['email_initial_body'],
             $data['email_reminder_1_subject'], $data['email_reminder_1_body'], $data['email_reminder_1_delay_days'],
             $data['email_reminder_2_subject'], $data['email_reminder_2_body'], $data['email_reminder_2_delay_days'],
+            $data['send_reminders'],
             $data['studentIds'],
             $data['studentListIds'],
             $data['extraStudentIds'],
@@ -83,7 +90,16 @@ class EditCampaign extends EditRecord
 
     private function saveEmails($campaign, array $data): void
     {
+        $sendReminders = (bool) ($data['send_reminders'] ?? true);
+
         foreach (['initial', 'reminder_1', 'reminder_2'] as $type) {
+            // Erinnerungen deaktiviert: bestehende Reminder-Mails entfernen,
+            // damit der Cron (campaigns:send-reminders) nichts mehr versendet.
+            if ($type !== 'initial' && ! $sendReminders) {
+                $campaign->emails()->where('type', $type)->delete();
+                continue;
+            }
+
             $subject = $data["email_{$type}_subject"] ?? null;
             $body = $data["email_{$type}_body"] ?? null;
 
@@ -127,6 +143,7 @@ class EditCampaign extends EditRecord
             CampaignRecipient::create([
                 'campaign_id' => $campaign->id,
                 'student_id' => $studentId,
+                'source' => $resolved['sources'][$studentId] ?? 'manual',
             ]);
         }
     }

@@ -22,6 +22,7 @@ class CreateCampaign extends CreateRecord
             $data['email_initial_subject'], $data['email_initial_body'],
             $data['email_reminder_1_subject'], $data['email_reminder_1_body'], $data['email_reminder_1_delay_days'],
             $data['email_reminder_2_subject'], $data['email_reminder_2_body'], $data['email_reminder_2_delay_days'],
+            $data['send_reminders'],
             $data['studentIds'],
             $data['studentListIds'],
             $data['extraStudentIds'],
@@ -45,7 +46,15 @@ class CreateCampaign extends CreateRecord
 
     private function saveEmails($campaign, array $data): void
     {
+        $sendReminders = (bool) ($data['send_reminders'] ?? true);
+
         foreach (['initial', 'reminder_1', 'reminder_2'] as $type) {
+            // Erinnerungen deaktiviert: keine Reminder-Mail anlegen, damit der
+            // Cron (campaigns:send-reminders) nichts versendet.
+            if ($type !== 'initial' && ! $sendReminders) {
+                continue;
+            }
+
             $subject = $data["email_{$type}_subject"] ?? null;
             $body = $data["email_{$type}_body"] ?? null;
 
@@ -78,6 +87,7 @@ class CreateCampaign extends CreateRecord
             CampaignRecipient::create([
                 'campaign_id' => $campaign->id,
                 'student_id' => $studentId,
+                'source' => $resolved['sources'][$studentId] ?? 'manual',
             ]);
         }
     }

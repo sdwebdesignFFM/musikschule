@@ -12,6 +12,7 @@ class CampaignRecipient extends Model
     protected $fillable = [
         'campaign_id',
         'student_id',
+        'source',
         'token',
         'status',
         'email_status',

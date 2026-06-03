@@ -105,6 +105,20 @@ class ViewCampaignStatistics extends Page implements HasTable
                     ->label('Kassenzeichen')
                     ->searchable()
                     ->sortable(),
+                Tables\Columns\TextColumn::make('source')
+                    ->label('Quelle')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => match ($state) {
+                        'list' => 'Liste',
+                        'manual' => 'Manuell',
+                        default => 'Unbekannt',
+                    })
+                    ->color(fn (?string $state): string => match ($state) {
+                        'list' => 'success',
+                        'manual' => 'warning',
+                        default => 'gray',
+                    })
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('email_status')
                     ->label('E-Mail-Status')
                     ->badge()
@@ -195,6 +209,12 @@ class ViewCampaignStatistics extends Page implements HasTable
                         'pending' => 'Ausstehend',
                         'accepted' => 'Zugestimmt',
                         'declined' => 'Abgelehnt',
+                    ]),
+                Tables\Filters\SelectFilter::make('source')
+                    ->label('Quelle')
+                    ->options([
+                        'list' => 'Liste',
+                        'manual' => 'Manuell',
                     ]),
                 Tables\Filters\TernaryFilter::make('opened')
                     ->label('Geöffnet')

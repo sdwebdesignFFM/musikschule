@@ -215,6 +215,109 @@ class StudentListFlowTest extends TestCase
         );
     }
 
+    // ---- Quelle (Liste / Manuell) ----
+
+    public function test_create_campaign_aus_listen_records_recipient_source(): void
+    {
+        $members = Student::factory()->count(2)->create();
+        $extra = Student::factory()->create();
+        $list = StudentList::create(['name' => 'L']);
+        $list->allMembers()->attach($members->pluck('id'));
+
+        Livewire::test(CreateCampaign::class)
+            ->fillForm([
+                'name' => 'Quelle-Liste',
+                'start_date' => now()->toDateString(),
+                'deadline' => now()->addWeeks(4)->toDateString(),
+                'recipient_mode' => 'aus_listen',
+                'studentListIds' => [$list->id],
+                'extraStudentIds' => [$extra->id],
+                'email_initial_subject' => 'S',
+                'email_initial_body' => '<p>B</p>',
+                'send_reminders' => false,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $campaign = Campaign::where('name', 'Quelle-Liste')->firstOrFail();
+        foreach ($members as $member) {
+            $this->assertSame('list', $campaign->recipients()->where('student_id', $member->id)->value('source'));
+        }
+        $this->assertSame('manual', $campaign->recipients()->where('student_id', $extra->id)->value('source'));
+    }
+
+    public function test_create_campaign_manuell_records_manual_source(): void
+    {
+        $students = Student::factory()->count(2)->create();
+
+        Livewire::test(CreateCampaign::class)
+            ->fillForm([
+                'name' => 'Quelle-Manuell',
+                'start_date' => now()->toDateString(),
+                'deadline' => now()->addWeeks(4)->toDateString(),
+                'recipient_mode' => 'manuell',
+                'studentIds' => $students->pluck('id')->all(),
+                'email_initial_subject' => 'S',
+                'email_initial_body' => '<p>B</p>',
+                'send_reminders' => false,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $campaign = Campaign::where('name', 'Quelle-Manuell')->firstOrFail();
+        foreach ($students as $student) {
+            $this->assertSame('manual', $campaign->recipients()->where('student_id', $student->id)->value('source'));
+        }
+    }
+
+    // ---- Erinnerungs-Schalter ----
+
+    public function test_create_campaign_without_reminders_creates_no_reminder_emails(): void
+    {
+        $student = Student::factory()->create();
+
+        Livewire::test(CreateCampaign::class)
+            ->fillForm([
+                'name' => 'Ohne Reminder',
+                'start_date' => now()->toDateString(),
+                'deadline' => now()->addWeeks(4)->toDateString(),
+                'recipient_mode' => 'manuell',
+                'studentIds' => [$student->id],
+                'email_initial_subject' => 'S',
+                'email_initial_body' => '<p>B</p>',
+                'send_reminders' => false,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $campaign = Campaign::where('name', 'Ohne Reminder')->firstOrFail();
+        $this->assertTrue($campaign->emails()->where('type', 'initial')->exists());
+        $this->assertSame(0, $campaign->emails()->whereIn('type', ['reminder_1', 'reminder_2'])->count());
+    }
+
+    public function test_edit_campaign_disabling_reminders_deletes_reminder_emails(): void
+    {
+        $student = Student::factory()->create();
+        $campaign = Campaign::create([
+            'name' => 'Reminder-Aus',
+            'status' => 'draft',
+            'start_date' => now()->toDateString(),
+            'deadline' => now()->addWeeks(4)->toDateString(),
+        ]);
+        $this->attachDefaultEmails($campaign);
+        CampaignRecipient::create(['campaign_id' => $campaign->id, 'student_id' => $student->id]);
+
+        // Schalter beim Laden aktiv (Reminder existieren).
+        Livewire::test(EditCampaign::class, ['record' => $campaign->id])
+            ->assertFormSet(['send_reminders' => true])
+            ->fillForm(['send_reminders' => false])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertTrue($campaign->emails()->where('type', 'initial')->exists());
+        $this->assertSame(0, $campaign->emails()->whereIn('type', ['reminder_1', 'reminder_2'])->count());
+    }
+
     // ---- Edit-Form Pre-Selection ----
 
     public function test_edit_campaign_prefills_recipient_mode_aus_listen_when_source_lists_exist(): void
