@@ -120,11 +120,20 @@ class CampaignResource extends Resource
                 // Sektion 3: Erst-E-Mail
                 self::emailSection('initial', 'Erst-E-Mail', 'Wird beim Start der Kampagne sofort versendet.'),
 
+                // Schalter: Erinnerungen senden ja/nein
+                Forms\Components\Toggle::make('send_reminders')
+                    ->label('Erinnerungen senden')
+                    ->helperText('Aus: Diese Kampagne versendet ausschließlich die Erst-E-Mail, keine Erinnerungen.')
+                    ->default(true)
+                    ->live(),
+
                 // Sektion 4: 1. Erinnerung
-                self::emailSection('reminder_1', '1. Erinnerung', 'Wird an Empfänger ohne Reaktion nach Ablauf der Tage versendet.'),
+                self::emailSection('reminder_1', '1. Erinnerung', 'Wird an Empfänger ohne Reaktion nach Ablauf der Tage versendet.')
+                    ->visible(fn (Forms\Get $get): bool => (bool) $get('send_reminders')),
 
                 // Sektion 5: 2. Erinnerung
-                self::emailSection('reminder_2', '2. Erinnerung (letzte)', 'Letzte Erinnerung vor der Deadline.'),
+                self::emailSection('reminder_2', '2. Erinnerung (letzte)', 'Letzte Erinnerung vor der Deadline.')
+                    ->visible(fn (Forms\Get $get): bool => (bool) $get('send_reminders')),
 
                 // Sektion 6: Empfänger
                 Forms\Components\Section::make('Empfänger')
@@ -528,6 +537,7 @@ class CampaignResource extends Resource
                             CampaignRecipient::create([
                                 'campaign_id' => $newCampaign->id,
                                 'student_id' => $recipient->student_id,
+                                'source' => $recipient->source,
                             ]);
                         }
 

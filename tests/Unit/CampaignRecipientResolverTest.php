@@ -84,6 +84,54 @@ class CampaignRecipientResolverTest extends TestCase
         $this->assertEmpty($result['listIds']);
     }
 
+    public function test_aus_listen_sources_mark_members_as_list_and_extras_as_manual(): void
+    {
+        $a = Student::factory()->create();
+        $b = Student::factory()->create();
+        $extra = Student::factory()->create();
+
+        $list = StudentList::create(['name' => 'L']);
+        $list->allMembers()->attach([$a->id, $b->id]);
+
+        $result = $this->resolver->resolve('aus_listen', [
+            'studentListIds' => [$list->id],
+            'extraStudentIds' => [$extra->id],
+        ]);
+
+        $this->assertSame('list', $result['sources'][$a->id]);
+        $this->assertSame('list', $result['sources'][$b->id]);
+        $this->assertSame('manual', $result['sources'][$extra->id]);
+    }
+
+    public function test_aus_listen_source_list_wins_over_extra_for_same_student(): void
+    {
+        $a = Student::factory()->create();
+
+        $list = StudentList::create(['name' => 'L']);
+        $list->allMembers()->attach([$a->id]);
+
+        // Derselbe Schüler ist Listen-Mitglied UND als Extra ausgewählt.
+        $result = $this->resolver->resolve('aus_listen', [
+            'studentListIds' => [$list->id],
+            'extraStudentIds' => [$a->id],
+        ]);
+
+        $this->assertSame('list', $result['sources'][$a->id]);
+    }
+
+    public function test_manuell_marks_all_sources_as_manual(): void
+    {
+        $students = Student::factory()->count(2)->create();
+
+        $result = $this->resolver->resolve('manuell', [
+            'studentIds' => $students->pluck('id')->all(),
+        ]);
+
+        foreach ($students as $student) {
+            $this->assertSame('manual', $result['sources'][$student->id]);
+        }
+    }
+
     public function test_unknown_mode_returns_empty_collection(): void
     {
         Student::factory()->count(3)->create();

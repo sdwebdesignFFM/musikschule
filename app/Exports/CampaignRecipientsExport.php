@@ -36,6 +36,7 @@ class CampaignRecipientsExport implements FromQuery, WithHeadings, WithMapping
         return [
             'Name',
             'Kassenzeichen',
+            'Quelle',
             'E-Mail',
             'E-Mail 2',
             'E-Mail-Status',
@@ -71,9 +72,16 @@ class CampaignRecipientsExport implements FromQuery, WithHeadings, WithMapping
         // sich denselben sourceLists-Wert. Wird einmalig gecached.
         $sources = $this->sourceListNames();
 
+        $source = match ($recipient->source) {
+            'list' => 'Liste',
+            'manual' => 'Manuell',
+            default => 'Unbekannt',
+        };
+
         return [
             $recipient->student?->name ?? '',
             $recipient->student?->customer_number ?? '',
+            $source,
             $recipient->student?->email ?? '',
             $recipient->student?->email_2 ?? '',
             $emailStatus,
