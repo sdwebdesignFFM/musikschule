@@ -48,8 +48,8 @@ class StudentListFlowTest extends TestCase
             CampaignEmail::create([
                 'campaign_id' => $campaign->id,
                 'type' => $row['type'],
-                'subject' => 'Betreff ' . $row['type'],
-                'body' => '<p>Body ' . $row['type'] . '</p>',
+                'subject' => 'Betreff '.$row['type'],
+                'body' => '<p>Body '.$row['type'].'</p>',
                 'delay_days' => $row['delay'],
             ]);
         }
@@ -105,7 +105,7 @@ class StudentListFlowTest extends TestCase
             'pageClass' => EditStudentList::class,
         ])
             ->callTableAction('attach', data: [
-                'recordId' => $student->id,
+                'recordId' => [$student->id],
             ])
             ->assertHasNoTableActionErrors();
 
@@ -117,7 +117,7 @@ class StudentListFlowTest extends TestCase
 
     // ---- Bulk-Action im StudentResource ----
 
-    public function test_bulk_addToList_attaches_selected_students(): void
+    public function test_bulk_add_to_list_attaches_selected_students(): void
     {
         $list = StudentList::create(['name' => 'Klavier']);
         $a = Student::factory()->create();
@@ -137,7 +137,7 @@ class StudentListFlowTest extends TestCase
         $this->assertFalse($list->fresh()->allMembers()->where('students.id', $c->id)->exists());
     }
 
-    public function test_bulk_addToList_is_idempotent(): void
+    public function test_bulk_add_to_list_is_idempotent(): void
     {
         $list = StudentList::create(['name' => 'L']);
         $student = Student::factory()->create();
